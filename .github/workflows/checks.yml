@@ -57,4 +57,6 @@ jobs:
         with:
           persist-credentials: false
       - name: ${{ matrix.name }}
-        run: ${{ matrix.run }}
+        env:
+          CASE: ${{ matrix.run }}
+        run: eval "$CASE"
