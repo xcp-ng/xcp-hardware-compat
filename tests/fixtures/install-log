@@ -1,0 +1,14 @@
+INFO     [2026-12-11 11:14:37] Command line args: {'--console': ['hvc0', 'tty0'], '--answerfile': ['http://fixture:s3cr/t@x@192.0.2.10:8099/answer.xml']}
+INFO     [2026-12-11 11:14:49] Fetching answerfile from http://fixture:s3cr/t@x@192.0.2.10:8099/answer.xml
+INFO     [2026-12-11 11:14:50] manual-hostname := (True, 'fixture-host-7') <class 'tuple'>
+INFO     [2026-12-11 11:14:50] manual-nameservers := (True, ['198.51.100.53']) <class 'tuple'>
+INFO     [2026-12-11 11:14:50] ntp-servers := ['ntp.fixture-domain.example'] <class 'list'>
+INFO     [2026-12-11 11:14:50] net-admin-configuration := <NetInterface: hwaddr = '02:1f:aa:bb:cc:dd' ipv4:static 192.0.2.77/24 gw 192.0.2.1> <class 'netinterface.NetInterface'>
+INFO     [2026-12-11 11:14:50] source-address := nfs://fixture-nas.example:/isos <class 'str'>
+INFO     [2026-12-11 11:14:50] keymap := fr-latin9 <class 'str'>
+INFO     [2026-12-11 11:14:51] TASK: Evaluating <function writeResolvConf>[{'manual-hostname': (True, 'fixture-host-7'), 'manual-nameservers': (True, ['198.51.100.53']), 'source-address': 'nfs://fixture-nas.example:/isos', 'net-admin-configuration': <NetInterface: hwaddr = '02:1f:aa:bb:cc:dd' ipv4:static 192.0.2.77/24>, 'keymap': 'fr-latin9'}]
+INFO     [2026-12-11 11:14:52] udev: disk/by-id/nvme-SAMSUNG_MZVLB256_S4FIXTURE0SERIAL disk/by-id/nvme-eui.0025388501fixed96 disk/by-id/wwn-0x5000c500fa1b2c3d
+INFO     [2026-12-11 11:14:52] iscsi target iqn.2005-10.org.fixture:lun0 on fixture-host-7.lab.example, also fe80::21f:aaff:febb:ccdd and 2001:db8:1e00:b000::7
+INFO     [2026-12-11 11:16:36] DNF: Installing xen-hypervisor-4.21.2-3.5+b6.xcpng8.99.x86_64_v2
+INFO     [2026-12-11 11:16:37] Installing xcp-ng-release-8.99.0-5+b2
+INFO     [2026-12-11 11:14:53] eth0: link up, address 02:1f:aa:bb:cc:ee, peer 02-1f-aa-bb-cc-ef

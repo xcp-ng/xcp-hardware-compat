@@ -1,0 +1,62 @@
+name: Checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  lint:
+    name: shellcheck, yamllint, zizmor
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: shellcheck
+        run: shellcheck -s sh -S warning xcpng-hwreport.sh tests/*.sh
+      - name: yamllint
+        run: pipx run yamllint==1.38.0 -s .
+      - name: zizmor
+        run: pipx run zizmor==1.33.1 --offline .github/workflows
+
+  # The script must leave no identifier in the archive, on the systems people will run it on.
+  # Each case fails on a leak, and also when the redaction removes what it must keep.
+  redaction:
+    name: redaction (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: runner, as root
+            run: sudo sh tests/redaction-test.sh
+          - name: runner, installer log
+            run: sudo env WITH_INSTALL_LOG=1 sh tests/redaction-test.sh
+          - name: debian, no tar
+            run: docker run --rm -v "$PWD:/w:ro" debian:13 sh -c 'apt-get -qq update && apt-get -qq install -y python3-minimal >/dev/null && NO_TAR=1 WITH_INSTALL_LOG=1 sh /w/tests/redaction-test.sh'
+          - name: alpine (busybox)
+            run: docker run --rm -v "$PWD:/w:ro" alpine:3 sh -c 'WITH_INSTALL_LOG=1 sh /w/tests/redaction-test.sh'
+          - name: alpine (busybox), no tar
+            run: docker run --rm -v "$PWD:/w:ro" alpine:3 sh -c 'apk add -q python3 && NO_TAR=1 sh /w/tests/redaction-test.sh'
+          - name: planted links
+            run: sh tests/no-clobber-test.sh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ${{ matrix.name }}
+        env:
+          CASE: ${{ matrix.run }}
+        run: eval "$CASE"
