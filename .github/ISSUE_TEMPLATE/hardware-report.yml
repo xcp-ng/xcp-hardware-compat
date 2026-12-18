@@ -1,0 +1,56 @@
+name: Hardware report
+description: Tell us how XCP-ng runs on your hardware, what works and what does not.
+labels: ["hardware-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One report per machine. Reports about hardware that works are as useful as reports about problems.
+  - type: input
+    id: machine
+    attributes:
+      label: Machine
+      description: Maker and model, for example "Dell PowerEdge R650" or "Supermicro X12SPi-TF board".
+    validations:
+      required: true
+  - type: dropdown
+    id: version
+    attributes:
+      label: XCP-ng version
+      options:
+        - XCP-ng 9 alpha
+        - XCP-ng 8.3
+        - Other (say which below)
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: How far did you get?
+      options:
+        - Installed and running
+        - Installed, but with problems
+        - The installer failed
+    validations:
+      required: true
+  - type: textarea
+    id: works
+    attributes:
+      label: What works well
+      description: Devices or features you used and that behave as expected (network, storage, GPU, passthrough, ...).
+  - type: textarea
+    id: broken
+    attributes:
+      label: What does not work
+      description: What you did, what you expected, what happened. Error messages are welcome.
+  - type: textarea
+    id: archive
+    attributes:
+      label: Hardware archive
+      description: |
+        Run `xcpng-hwreport.sh` as root on the machine, on XCP-ng itself or, if the install failed, on any Linux
+        live system booted on it. Drag the `.tar.gz` (or `.zip`) it writes into this box.
+        The script replaces serial numbers, the system UUID, MAC addresses and the hostname, but logs can hold
+        other details: look at the files before you attach them.
+    validations:
+      required: true
