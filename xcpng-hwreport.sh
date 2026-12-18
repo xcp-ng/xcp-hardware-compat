@@ -46,7 +46,11 @@ scrub() {
         -e 's/[0-9A-Fa-f]{0,4}::[0-9A-Fa-f:]*/<ipv6>/g' \
         -e 's/[0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){7}/<ipv6>/g' |
     if [ -n "$hns" ] && [ "$hns" != localhost ]; then
-        sed -e "s/$hn/<hostname>/g" -e "s/$hns/<hostname>/g"
+        # escaped, so a / or . in the name cannot break or widen the pattern; the short name
+        # alone only from 4 characters, or it would hit ordinary words
+        he=$(printf '%s\n' "$hn" | sed 's/[][\\/.*^$]/\\&/g')
+        hse=$(printf '%s\n' "$hns" | sed 's/[][\\/.*^$]/\\&/g')
+        if [ ${#hns} -ge 4 ]; then sed -e "s/$he/<hostname>/g" -e "s/$hse/<hostname>/g"; else sed -e "s/$he/<hostname>/g"; fi
     else
         cat
     fi
