@@ -27,10 +27,14 @@ body:
     id: stage
     attributes:
       label: How far did you get?
+      description: Booting the installer and stopping at the keyboard layout screen is already a useful test.
       options:
-        - Installed and running
-        - Installed, but with problems
+        - The installer did not start
+        - The installer started, and I stopped there
         - The installer failed
+        - Installed, but the host does not boot
+        - Installed, but with problems
+        - Installed and running
     validations:
       required: true
   - type: textarea
@@ -48,9 +52,11 @@ body:
     attributes:
       label: Hardware archive
       description: |
-        Run `xcpng-hwreport.sh` as root on the machine, on XCP-ng itself or, if the install failed, on any Linux
-        live system booted on it. Drag the `.tar.gz` (or `.zip`) it writes into this box.
-        The script replaces serial numbers, the system UUID, MAC addresses and the hostname, but logs can hold
-        other details: look at the files before you attach them.
+        Run [`xcpng-hwreport.sh`](https://github.com/xcp-ng/xcp-hardware-compat/blob/master/xcpng-hwreport.sh)
+        as root on the machine: on XCP-ng itself, in the installer's shell (Alt+Right) from a USB stick, or on any
+        Linux live system booted on the machine if XCP-ng doesn't install or boot. Drag the `.tar.gz` (or `.zip`)
+        it writes into this box.
+        The script leaves out or replaces serial numbers, UUIDs, asset tags, MAC and IP addresses, WWNs and the
+        hostname, but logs can hold other details: look at the files before you attach them.
     validations:
       required: true
