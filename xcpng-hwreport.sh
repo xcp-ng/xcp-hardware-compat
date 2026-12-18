@@ -63,7 +63,7 @@ scrub() {
         -e 's/([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}/<mac>/g' \
         -e 's/[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/<uuid>/g' \
         -e 's/([0-9]{1,3}\.){3}[0-9]{1,3}/<ipv4>/g' \
-        -e 's/[0-9A-Fa-f]{0,4}::[0-9A-Fa-f:]*/<ipv6>/g' \
+        -e 's/([0-9A-Fa-f]{1,4}:)*[0-9A-Fa-f]{0,4}::[0-9A-Fa-f:]*/<ipv6>/g' \
         -e 's/[0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){7}/<ipv6>/g' |
     if [ -n "$hns" ] && [ "$hns" != localhost ]; then
         scrub_name "$hn"
@@ -288,7 +288,6 @@ scrub_install() {
 }
 if [ -d /opt/xensource/installer ] && [ -f /tmp/install-log ] && [ ! -L /tmp/install-log ]; then
     newhn=$(sed -n "s/.*manual-hostname := (True, '\([^']*\)').*/\1/p" /tmp/install-log | head -n 1)
-    [ ${#newhn} -ge 3 ] || newhn=""
     scrub_install < /tmp/install-log | scrub > "$out/install-log.txt"
 fi
 
@@ -300,20 +299,37 @@ if [ -e "$outbase/$name.tar.gz" ] || [ -L "$outbase/$name.tar.gz" ] || [ -e "$ou
     exit 1
 fi
 set -C
+# Each archiver is tried in turn until one works. A failed attempt's partial file is removed:
+# the checks above showed no file of that name existed before.
 if have tar && have gzip; then
-    (cd "$outbase" && tar -cf - "$name" | gzip -9 > "$name.tar.gz") && archive="$outbase/$name.tar.gz"
-elif have python3; then
+    # tar itself compresses, so its own exit status decides: in "tar | gzip" only gzip's counts
+    if (cd "$outbase" && tar -czf "$name.tar.gz" "$name"); then
+        archive="$outbase/$name.tar.gz"
+    else
+        rm -f "$outbase/$name.tar.gz"
+    fi
+fi
+if [ -z "$archive" ] && have python3; then
     # -I: ignore PYTHON* variables and do not import from the current or script directory
-    python3 -I -c 'import sys, tarfile
+    if python3 -I -c 'import sys, tarfile
 t = tarfile.open(sys.argv[1], "x:gz"); t.add(sys.argv[2], arcname=sys.argv[3]); t.close()' \
-        "$outbase/$name.tar.gz" "$out" "$name" && archive="$outbase/$name.tar.gz"
-elif have zip; then
-    (cd "$outbase" && zip -qr "$name.zip" "$name") && archive="$outbase/$name.zip"
+        "$outbase/$name.tar.gz" "$out" "$name"; then
+        archive="$outbase/$name.tar.gz"
+    else
+        rm -f "$outbase/$name.tar.gz"
+    fi
+fi
+if [ -z "$archive" ] && have zip; then
+    if (cd "$outbase" && zip -qr "$name.zip" "$name"); then
+        archive="$outbase/$name.zip"
+    else
+        rm -f "$outbase/$name.zip"
+    fi
 fi
 echo "Report written in: $out/"
 if [ -n "$archive" ]; then
     echo "Archive to attach: $archive ($(du -k "$archive" | cut -f1) KiB)"
 else
-    echo "no tar, python3 or zip found: attach the files of $out/ instead"
+    echo "no archive could be made (no tar, python3 or zip, or it failed): attach the files of $out/ instead"
 fi
 echo "Please read the files before sending them."
