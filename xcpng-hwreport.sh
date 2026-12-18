@@ -35,15 +35,23 @@ rd() { [ -r "$1" ] && cat "$1" 2>/dev/null; }
 hn=$(hostname 2>/dev/null || cat /proc/sys/kernel/hostname 2>/dev/null)
 hns=${hn%%.*}
 
-# Replace a name (and its first label) where it stands alone, never inside another word: a short
-# name such as "nas" goes, "dummy" stays when the name is "my". The name is escaped for sed -E.
-# The rule runs twice because two adjacent names share the separator between them.
+# Replace a name and its first label. From 4 characters each is replaced wherever it appears,
+# inside a longer string too (host-01, nas_backup). A shorter one only where it stands alone,
+# with - and _ counted as separators: "nas" goes, "dummy" stays when the name is "my". The name
+# is escaped for sed -E. The boundary rule runs twice: two adjacent names share a separator.
 scrub_name() {
-    full=$(printf '%s\n' "$1" | sed 's/[][\\/.*^$+?(){}|]/\\&/g')
-    short=$(printf '%s\n' "${1%%.*}" | sed 's/[][\\/.*^$+?(){}|]/\\&/g')
-    b='[^A-Za-z0-9_-]'
-    sed -E -e "s/(^|$b)($full|$short)($b|\$)/\1<hostname>\3/g" \
-           -e "s/(^|$b)($full|$short)($b|\$)/\1<hostname>\3/g"
+    b='[^A-Za-z0-9]'
+    name=$1
+    set --
+    for n in "$name" "${name%%.*}"; do
+        e=$(printf '%s\n' "$n" | sed 's/[][\\/.*^$+?(){}|]/\\&/g')
+        if [ ${#n} -ge 4 ]; then
+            set -- "$@" -e "s/$e/<hostname>/g"
+        else
+            set -- "$@" -e "s/(^|$b)$e($b|\$)/\1<hostname>\2/g" -e "s/(^|$b)$e($b|\$)/\1<hostname>\2/g"
+        fi
+    done
+    sed -E "$@"
 }
 
 # Remove identifying data from free text: drop lines about serials and WWNs,
