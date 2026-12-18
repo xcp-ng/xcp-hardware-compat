@@ -14,15 +14,19 @@
 #
 # Usage: sh xcpng-hwreport.sh [output directory]
 
-SCRIPT_VERSION=2
+SCRIPT_VERSION=3
 LC_ALL=C
 export LC_ALL
+# The report holds hardware details: owner-only files, as in any shared /tmp.
+umask 077
 
 stamp=$(date -u +%Y%m%d-%H%M%S)
 outbase=${1:-.}
 name="xcpng-hwreport-$stamp"
 out="$outbase/$name"
-mkdir -p "$out" || { echo "Can't create $out" >&2; exit 1; }
+mkdir -p "$outbase" || { echo "Can't create $outbase" >&2; exit 1; }
+# A fresh directory, never an existing one or a link planted under that name.
+mkdir "$out" || { echo "Can't create $out (does it already exist?)" >&2; exit 1; }
 
 have() { command -v "$1" >/dev/null 2>&1; }
 rd() { [ -r "$1" ] && cat "$1" 2>/dev/null; }
@@ -242,14 +246,58 @@ if [ "$is_xcpng" = yes ]; then
     rpm -qa 2>/dev/null | sort > "$out/packages.txt"
 fi
 
-# --- package everything ---
+# --- installer log: when run from the XCP-ng installer shell, after a failed install ---
+# The log records the answers given to the installer, so the values of the identifying ones
+# go too: the hostname typed for the new host, nameservers, NTP servers, the network setup,
+# the install source (a URL can carry a login), and disk and iSCSI identifiers.
+scrub_install() {
+    sed -E \
+        -e 's/^(.*(manual-hostname|manual-nameservers|ntp-servers|net-admin-configuration|source-address|domain) := ).*/\1<redacted>/' \
+        -e "s#://[^ '\"]*@#://<redacted>@#g" \
+        -e "s/'(manual-hostname|net-admin-configuration|source-address|manual-nameservers|ntp-servers|domain)': ('[^']*'|\([^)]*\)|\[[^]]*\]|<[^>]*>)/'\1': '<redacted>'/g" \
+        -e 's#disk/by-id/[^ ,'"'"'")]+#disk/by-id/<redacted>#g' \
+        -e 's/(eui|naa)\.[0-9A-Fa-f]{8,}/\1.<redacted>/g' \
+        -e 's/wwn-0x[0-9A-Fa-f]+/wwn-<redacted>/g' \
+        -e 's/iqn\.[0-9]{4}-[0-9]{2}\.[^ ,'"'"'")]+/iqn.<redacted>/g' |
+    # The new host's name is also inside dumps of the whole answer set: remove it everywhere.
+    if [ -n "$newhn" ]; then
+        # escape it for a sed pattern instead of skipping a name with unusual characters
+        e=$(printf '%s\n' "$newhn" | sed 's/[][\\/.*^$]/\\&/g')
+        s=$(printf '%s\n' "${newhn%%.*}" | sed 's/[][\\/.*^$]/\\&/g')
+        # the short name alone only from 4 characters: a shorter one would hit ordinary words
+        if [ ${#s} -ge 4 ]; then sed -e "s/$e/<hostname>/g" -e "s/$s/<hostname>/g"; else sed -e "s/$e/<hostname>/g"; fi
+    else
+        cat
+    fi
+}
+if [ -d /opt/xensource/installer ] && [ -f /tmp/install-log ] && [ ! -L /tmp/install-log ]; then
+    newhn=$(sed -n "s/.*manual-hostname := (True, '\([^']*\)').*/\1/p" /tmp/install-log | head -n 1)
+    [ ${#newhn} -ge 3 ] || newhn=""
+    scrub_install < /tmp/install-log | scrub > "$out/install-log.txt"
+fi
+
+# --- package everything. XCP-ng 9 dom0 has no tar: fall back to python3, then zip ---
+# Never write through an existing file or link of the same name.
+archive=""
+if [ -e "$outbase/$name.tar.gz" ] || [ -L "$outbase/$name.tar.gz" ] || [ -e "$outbase/$name.zip" ] || [ -L "$outbase/$name.zip" ]; then
+    echo "$outbase/$name archive already exists: attach the files of $out/ instead" >&2
+    exit 1
+fi
+set -C
 if have tar && have gzip; then
     (cd "$outbase" && tar -cf - "$name" | gzip -9 > "$name.tar.gz") && archive="$outbase/$name.tar.gz"
+elif have python3; then
+    # -I: ignore PYTHON* variables and do not import from the current or script directory
+    python3 -I -c 'import sys, tarfile
+t = tarfile.open(sys.argv[1], "x:gz"); t.add(sys.argv[2], arcname=sys.argv[3]); t.close()' \
+        "$outbase/$name.tar.gz" "$out" "$name" && archive="$outbase/$name.tar.gz"
+elif have zip; then
+    (cd "$outbase" && zip -qr "$name.zip" "$name") && archive="$outbase/$name.zip"
 fi
 echo "Report written in: $out/"
 if [ -n "$archive" ]; then
     echo "Archive to attach: $archive ($(du -k "$archive" | cut -f1) KiB)"
 else
-    echo "tar or gzip not found: attach the files of $out/ instead"
+    echo "no tar, python3 or zip found: attach the files of $out/ instead"
 fi
 echo "Please read the files before sending them."
