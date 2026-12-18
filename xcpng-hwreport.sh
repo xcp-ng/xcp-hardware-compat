@@ -39,7 +39,8 @@ hns=${hn%%.*}
 # inside a longer string too (host-01, nas_backup). A shorter one only where it stands alone,
 # with - and _ counted as separators: "nas" goes, "dummy" stays when the name is "my". The name
 # is escaped for sed -E. The boundary rule runs twice: two adjacent names share a separator.
-scrub_name() {
+# A subshell, so its variables and set -- cannot touch the script's own (name is the report name).
+scrub_name() (
     b='[^A-Za-z0-9]'
     name=$1
     set --
@@ -52,7 +53,7 @@ scrub_name() {
         fi
     done
     sed -E "$@"
-}
+)
 
 # Remove identifying data from free text: drop lines about serials and WWNs,
 # replace MAC, IPv4, IPv6 addresses, UUIDs and the hostname.
