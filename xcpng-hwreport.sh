@@ -35,6 +35,17 @@ rd() { [ -r "$1" ] && cat "$1" 2>/dev/null; }
 hn=$(hostname 2>/dev/null || cat /proc/sys/kernel/hostname 2>/dev/null)
 hns=${hn%%.*}
 
+# Replace a name (and its first label) where it stands alone, never inside another word: a short
+# name such as "nas" goes, "dummy" stays when the name is "my". The name is escaped for sed -E.
+# The rule runs twice because two adjacent names share the separator between them.
+scrub_name() {
+    full=$(printf '%s\n' "$1" | sed 's/[][\\/.*^$+?(){}|]/\\&/g')
+    short=$(printf '%s\n' "${1%%.*}" | sed 's/[][\\/.*^$+?(){}|]/\\&/g')
+    b='[^A-Za-z0-9_-]'
+    sed -E -e "s/(^|$b)($full|$short)($b|\$)/\1<hostname>\3/g" \
+           -e "s/(^|$b)($full|$short)($b|\$)/\1<hostname>\3/g"
+}
+
 # Remove identifying data from free text: drop lines about serials and WWNs,
 # replace MAC, IPv4, IPv6 addresses, UUIDs and the hostname.
 scrub() {
@@ -46,11 +57,7 @@ scrub() {
         -e 's/[0-9A-Fa-f]{0,4}::[0-9A-Fa-f:]*/<ipv6>/g' \
         -e 's/[0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){7}/<ipv6>/g' |
     if [ -n "$hns" ] && [ "$hns" != localhost ]; then
-        # escaped, so a / or . in the name cannot break or widen the pattern; the short name
-        # alone only from 4 characters, or it would hit ordinary words
-        he=$(printf '%s\n' "$hn" | sed 's/[][\\/.*^$]/\\&/g')
-        hse=$(printf '%s\n' "$hns" | sed 's/[][\\/.*^$]/\\&/g')
-        if [ ${#hns} -ge 4 ]; then sed -e "s/$he/<hostname>/g" -e "s/$hse/<hostname>/g"; else sed -e "s/$he/<hostname>/g"; fi
+        scrub_name "$hn"
     else
         cat
     fi
@@ -265,11 +272,7 @@ scrub_install() {
         -e 's/iqn\.[0-9]{4}-[0-9]{2}\.[^ ,'"'"'")]+/iqn.<redacted>/g' |
     # The new host's name is also inside dumps of the whole answer set: remove it everywhere.
     if [ -n "$newhn" ]; then
-        # escape it for a sed pattern instead of skipping a name with unusual characters
-        e=$(printf '%s\n' "$newhn" | sed 's/[][\\/.*^$]/\\&/g')
-        s=$(printf '%s\n' "${newhn%%.*}" | sed 's/[][\\/.*^$]/\\&/g')
-        # the short name alone only from 4 characters: a shorter one would hit ordinary words
-        if [ ${#s} -ge 4 ]; then sed -e "s/$e/<hostname>/g" -e "s/$s/<hostname>/g"; else sed -e "s/$e/<hostname>/g"; fi
+        scrub_name "$newhn"
     else
         cat
     fi
