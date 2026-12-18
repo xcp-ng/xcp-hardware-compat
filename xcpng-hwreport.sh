@@ -302,8 +302,9 @@ set -C
 # Each archiver is tried in turn until one works. A failed attempt's partial file is removed:
 # the checks above showed no file of that name existed before.
 if have tar && have gzip; then
-    # tar itself compresses, so its own exit status decides: in "tar | gzip" only gzip's counts
-    if (cd "$outbase" && tar -czf "$name.tar.gz" "$name"); then
+    # The shell creates the file under set -C, so it never writes through a planted link (tar -f
+    # would open it itself). No pipe, so the status is tar's: in "tar | gzip" only gzip's counts.
+    if (cd "$outbase" && tar -czf - "$name" > "$name.tar.gz"); then
         archive="$outbase/$name.tar.gz"
     else
         rm -f "$outbase/$name.tar.gz"
@@ -320,7 +321,7 @@ t = tarfile.open(sys.argv[1], "x:gz"); t.add(sys.argv[2], arcname=sys.argv[3]); 
     fi
 fi
 if [ -z "$archive" ] && have zip; then
-    if (cd "$outbase" && zip -qr "$name.zip" "$name"); then
+    if (cd "$outbase" && zip -qr - "$name" > "$name.zip"); then
         archive="$outbase/$name.zip"
     else
         rm -f "$outbase/$name.zip"
